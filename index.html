@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vercel Engine Pro v7</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --v-blue: #0070f3; --v-bg: #000; --v-card: #0a0a0a; }
+        body { font-family: 'Inter', sans-serif; background: var(--v-bg); color: white; min-height: 100vh; display: flex; justify-content: center; align-items: center; margin: 0; overflow: hidden; }
+        .card { background: var(--v-card); padding: 2rem; border-radius: 24px; width: 90%; max-width: 400px; text-align: center; border: 1px solid #222; box-shadow: 0 30px 60px rgba(0,0,0,0.8); position: relative; }
+        .title { font-size: 1.6rem; font-weight: 900; letter-spacing: -1px; margin-bottom: 20px; color: white; }
+        .input-group { text-align: left; margin-bottom: 25px; }
+        .input-group label { display: block; font-size: 0.7rem; color: #666; text-transform: uppercase; margin-bottom: 8px; font-weight: 800; }
+        .input-group input { width: 100%; background: #111; border: 1px solid #333; padding: 15px; border-radius: 12px; color: white; box-sizing: border-box; font-size: 1rem; }
+        .upload-area { border: 2px dashed #333; border-radius: 20px; padding: 50px 20px; cursor: pointer; transition: 0.3s; margin-bottom: 30px; }
+        .upload-area:hover { border-color: var(--v-blue); background: #0070f305; }
+        .btn-deploy { width: 100%; background: white; color: black; border: none; padding: 18px; border-radius: 12px; font-weight: 800; cursor: pointer; font-size: 1rem; }
+        
+        /* Layar Sukses Berhasil */
+        #successUI { position: fixed; inset: 0; background: black; display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; text-align: center; padding: 20px; }
+        .link-text { background: #111; padding: 15px; border-radius: 10px; margin: 25px 0; border: 1px solid #222; color: var(--v-blue); word-break: break-all; font-family: monospace; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="title">VERCEL DEPLOYER</div>
+    
+    <div class="input-group">
+        <label>Nama Website Kamu</label>
+        <input type="text" id="pName" placeholder="Contoh: website-keren-gua">
+    </div>
+
+    <div class="upload-area" onclick="document.getElementById('fIn').click()">
+        <i class="fas fa-file-code" style="font-size: 2.5rem; color: #333; margin-bottom: 15px;"></i>
+        <p id="fLabel" style="margin: 0; font-weight: 500; color: #888;">Klik & Pilih File Kodingan</p>
+        <input type="file" id="fIn" multiple style="display: none;" onchange="updateF(this.files)">
+    </div>
+
+    <button class="btn-deploy" id="btn" onclick="start()">LUNCURKAN SITE 🚀</button>
+</div>
+
+<div id="successUI">
+    <i class="fas fa-check-circle" style="font-size: 5rem; color: var(--v-blue); margin-bottom: 20px;"></i>
+    <h1 style="margin: 0; font-size: 2rem;">BERHASIL!</h1>
+    <p style="color: #666; margin-top: 10px;">Website kamu sudah tayang di internet.</p>
+    <div class="link-text" id="resultLink"></div>
+    <button class="btn-deploy" onclick="window.open(document.getElementById('resultLink').innerText, '_blank')">BUKA WEBSITE SEKARANG</button>
+    <p style="margin-top: 30px; color: #333; cursor: pointer;" onclick="location.reload()">DEPLOY FILE LAIN</p>
+</div>
+
+<script>
+    // TEMPEL TOKEN KAMU DI BAWAH INI
+    const SECRET_TOKEN = "0uBzG8oo9q2UWEL8EaigVe9b"; 
+    let myFiles = [];
+
+    function updateF(f) {
+        myFiles = Array.from(f);
+        document.getElementById('fLabel').innerText = myFiles.length + " File Terpilih";
+        document.getElementById('fLabel').style.color = "var(--v-blue)";
+    }
+
+    async function start() {
+        if (myFiles.length === 0) return alert("Pilih filenya dulu bro!");
+        const name = document.getElementById('pName').value.trim() || 'project-' + Date.now();
+        const btn = document.getElementById('btn');
+        
+        btn.disabled = true;
+        btn.innerText = "⏳ LAGI DIPROSES...";
+
+        try {
+            const filesPayload = await Promise.all(myFiles.map(async (file) => {
+                const reader = new FileReader();
+                const content = await new Promise(res => {
+                    reader.onload = () => res(btoa(reader.result));
+                    reader.readAsBinaryString(file);
+                });
+                return { file: file.name, data: content, encoding: 'base64' };
+            }));
+
+            const res = await fetch('https://api.vercel.com/v13/deployments', {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${SECRET_TOKEN}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: name, files: filesPayload, projectSettings: { framework: null } })
+            });
+
+            const data = await res.json();
+
+            if (res.ok) {
+                document.getElementById('resultLink').innerText = "https://" + data.url;
+                document.getElementById('successUI').style.display = 'flex';
+                confetti({ particleCount: 200, spread: 80, origin: { y: 0.6 } });
+            } else {
+                alert("Gagal: " + data.error.message);
+            }
+        } catch (e) {
+            alert("Koneksi Error!");
+        } finally {
+            btn.disabled = false;
+            btn.innerText = "LUNCURKAN SITE 🚀";
+        }
+    }
+</script>
+
+</body>
+</html>
